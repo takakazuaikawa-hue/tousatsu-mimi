@@ -16,20 +16,14 @@ try {
   await ev('BaccaratUI.open()'); await until(`!!document.querySelector('.bc-host')`, 15000); await sleep(900);
   if (await until(`${Q}.picking()`, 6000)) { await ev(`${Q}.pick('ocho')`); await sleep(700); }
   const read = async (tag) => { const r = JSON.parse(await val(`JSON.stringify({favor: ${Q}.S().A.favor, note: (document.querySelector('.bc-fnote:not([hidden])')||{}).textContent||'', hint: (document.querySelector('.bc-ask-hint')||{}).textContent||''})`)); r.tag = tag; R.push(r); return r; };
-  // 1回目のおしゃべり：気に入る返事 → ＋1
-  await ev(`${Q}.talk(0)`); await sleep(300); await read('1回目の問い');
-  await ev(`${Q}.answer(0)`); await sleep(500); await read('1回目に気に入る返事'); await page.screenshot(`${O}/talk1.png`);
+  // 外れ：前に上がった直後（確率 35%）で、くじを外れに固定
+  await ev(`${Q}.S().A.talkAt = ${Q}.S().A.hands; ${Q}.talk(0)`); await sleep(300); await read('外れの回の問い'); await page.screenshot(`${O}/k_ask.png`);
+  await ev(`window.__rnd = Math.random; Math.random = () => .99; ${Q}.answer(0); Math.random = window.__rnd`); await sleep(450); await page.screenshot(`${O}/k_wobble.png`);
+  await sleep(700); await read('外れ'); await page.screenshot(`${O}/k_miss.png`);
   await sleep(3500);
-  // すぐ2回目：上がらない回 → 問いの横の案内と、返事の後の理由
-  await ev(`${Q}.talk(1)`); await sleep(300); await read('2回目の問い'); await page.screenshot(`${O}/talk2_ask.png`);
-  await ev(`${Q}.answer(0)`); await sleep(500); await read('2回目に気に入る返事'); await page.screenshot(`${O}/talk2_answer.png`);
-  await sleep(3500);
-  // ご機嫌が満タン（3）で口止め中に、気分に合う返事
-  await ev(`${Q}.S().A.coolTo = ${Q}.S().A.hands + 10; ${Q}.setFavor(3)`); await sleep(300);
-  await ev(`${Q}.ask()`); await sleep(400);
-  const liked = await val(`(() => { const q = ${Q}.S().q; if (!q || q.talk) return -1; const M = {bored:'bold',happy:'ride',uneasy:'careful'}[q.mood]; return q.opts.findIndex(o => o.kind === M || o.kind === 'wish'); })()`);
-  if (liked >= 0) { await ev(`${Q}.answer(${liked})`); await sleep(500); await read('満タンで気分に合う返事'); await page.screenshot(`${O}/full_answer.png`); }
-  else R.push({ tag: '満タンの問いが出なかった', liked });
+  // 当たり：くじを当たりに固定
+  await ev(`${Q}.talk(1)`); await sleep(300);
+  await ev(`window.__rnd = Math.random; Math.random = () => 0; ${Q}.answer(0); Math.random = window.__rnd`); await sleep(1300); await read('当たり'); await page.screenshot(`${O}/k_win.png`);
 } finally { await close(); }
 fs.writeFileSync(`${O}/result.json`, JSON.stringify(R, null, 1));
 for (const r of R) console.log(r.tag, '| ご機嫌', r.favor, '| 案内', r.hint, '| 知らせ', r.note);

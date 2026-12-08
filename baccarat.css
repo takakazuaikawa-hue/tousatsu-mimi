@@ -645,3 +645,26 @@ body:has(.bc-host) #fullscreen-btn-group { display: none !important; }
 .enc-wd { flex: 1 1 auto; min-width: 0; font-size: var(--r-note, 14px); line-height: 1.4; color: var(--bc-ivory); }
 .enc-wide > .enc-s { flex: 0 0 auto; margin: 0; white-space: nowrap; }
 .enc-wide > .enc-new { left: calc(var(--u) * 6); right: auto; top: calc(var(--u) * 4); }
+
+/* 12/08 おしゃべりのくじ（A くじ型）：気に入る返事で次の ◇ がゆらゆら揺れて光りかけ、当たれば ◆（.is-up）、外れたら惜しい止まり方（.is-near） */
+.bc-favor i.is-kuji { animation: bc-kuji .95s ease-in-out 1; }
+@keyframes bc-kuji {
+  0%   { transform: rotate(45deg) scale(1); }
+  15%  { transform: rotate(22deg) scale(1.25); box-shadow: 0 0 10px rgba(255,222,150,.9); }
+  30%  { transform: rotate(68deg) scale(1.25); }
+  45%  { transform: rotate(28deg) scale(1.32); background: rgba(239,205,130,.35); }
+  60%  { transform: rotate(62deg) scale(1.32); }
+  78%  { transform: rotate(40deg) scale(1.4); background: rgba(239,205,130,.65); box-shadow: 0 0 14px rgba(255,222,150,1); }
+  100% { transform: rotate(45deg) scale(1.15); background: rgba(239,205,130,.65); }
+}
+.bc-favor i.is-near { animation: bc-near .7s ease-out 1; }
+@keyframes bc-near {
+  0%   { transform: rotate(45deg) scale(1.15); background: rgba(239,205,130,.65); }
+  30%  { transform: rotate(45deg) translate(-2px, 2px) scale(1.05); }
+  55%  { transform: rotate(45deg) translate(2px, -2px) scale(1.02); }
+  100% { transform: rotate(45deg) scale(1); background: transparent; }
+}
+/* くじの間は札ごと前に出して光らせる（右下を軸に大きく）。外れたら小さく首を振って戻る */
+.bc-favor.is-kuji .bc-favor-in { transform: scale(1.55); transform-origin: 100% 100%; transition: transform .18s ease-out; box-shadow: 0 0 0 1px var(--bc-gold-hi), 0 0 22px rgba(255,214,130,.85); }
+.bc-favor .bc-favor-in { transition: transform .25s ease-out; }
+.bc-favor.is-near { animation: bc-shake .45s linear 1; }

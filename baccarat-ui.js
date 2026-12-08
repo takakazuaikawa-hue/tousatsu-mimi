@@ -489,9 +489,33 @@
     ui.fnote.innerHTML = html; ui.fnote.dataset.s = s; ui.fnote.hidden = false;
     clearTimeout(favorT); favorT = setTimeout(() => { if (live()) ui.fnote.hidden = true; }, 3200);
   }
-  // おしゃべりで上がるのは6手に1回まで（約束なしで神託を量産させない）。あと何手で上がるか
-  const TALK_GAP = 6;
-  const talkWait = () => { const A = S.A; return A.talkAt == null ? 0 : Math.max(0, TALK_GAP - (A.hands - A.talkAt)); };
+  // おしゃべりで気に入られた時は「くじ」（12/08 ユーザー「ご機嫌は上がらない手、と書かれてプレイヤーは楽しめるの？射幸性を意識せず作ってますか？」→ A くじ型）。
+  //   次の ◇ がゆらゆら揺れて、当たれば光って ◆。外れたら、あと一歩で止まってウンメが照れてごまかす。「上がらない回」とは言わない。
+  //   当たる確率は前に上がってからの手数で上がり、TALK_GAP 手たてば必ず当たる（約束なしで神託を量産させない釣り合いは保つ）
+  const TALK_GAP = 6, KUJI_BASE = .35;
+  function talkKuji() {
+    const A = S.A, gap = A.talkAt == null ? TALK_GAP : A.hands - A.talkAt;
+    const p = Math.min(1, KUJI_BASE + (1 - KUJI_BASE) * gap / TALK_GAP);
+    const win = A.favor < 3 && Math.random() < p;
+    const slot = ui.favor.querySelectorAll('.bc-favor-m i')[Math.min(2, A.favor)];
+    if (A.favor >= 3) { favorNote('気に入り <small>ご機嫌は満タン・内緒明けに神託</small>', 'up'); return; }
+    // くじの間はご機嫌の札ごと大きく光らせ（.bc-favor.is-kuji）、カチ・カチ・カチと溜める
+    const g = G;
+    slot.classList.remove('is-kuji', 'is-near'); void slot.offsetWidth; slot.classList.add('is-kuji');
+    ui.favor.classList.remove('is-kuji', 'is-near'); void ui.favor.offsetWidth; ui.favor.classList.add('is-kuji');
+    [0, 300, 600].forEach(t => setTimeout(() => { if (g === G && live()) sfx('tap'); }, t));
+    setTimeout(() => {
+      if (g !== G || !live()) return;
+      slot.classList.remove('is-kuji'); ui.favor.classList.remove('is-kuji');
+      if (win) { A.talkAt = A.hands; setFavor(A.favor + 1, '気に入り'); tryBig(); }
+      else {
+        void slot.offsetWidth; slot.classList.add('is-near'); ui.favor.classList.add('is-near');
+        favorNote('おしい！ <small>次はもっと当たりやすい</small>', 'up');
+        hush(); say('goddess', pick(['えへへ……|今のはナシでーす！', 'ちょ、ちょっと|照れただけでーす！', 'ドキッとしたのは|ないしょでーす！']), 2400);
+      }
+      keep();
+    }, 950);
+  }
   // 神託：女神だけが知っている次の結果。big＝勝つ側にかかわること／small＝小さな手がかり。いつも本当のことだけ言う
   function giveOracle(big) {
     const h = BC.peekHand(S.shoe);
@@ -620,7 +644,7 @@
     hush();
     ui.ask.hidden = false; host.dataset.ask = '1';
     let chip, hint, text, opts;
-    if (q.talk) { const w = talkWait(); chip = '<span class="bc-mood is-talk">おしゃべり</span>'; hint = w ? `ご機嫌は上がらない回・あと${w}手` : '喜ぶ返事でご機嫌アップ'; text = q.talk.q; opts = q.talk.o.map(o => o[0]); }
+    if (q.talk) { chip = '<span class="bc-mood is-talk">おしゃべり</span>'; hint = '喜ぶ返事でご機嫌アップのチャンス'; text = q.talk.q; opts = q.talk.o.map(o => o[0]); }
     else {
       const M = MOODS[q.mood];
       chip = q.wish ? '<span class="bc-mood is-wish">お願い</span>' : `<span class="bc-mood is-${q.mood}">気分：${M.tag}</span>`;
@@ -639,9 +663,7 @@
     if (q.talk) {
       const o = q.talk.o[i];
       say('goddess', o[2], 2800); if (o[1]) godFace('doya', 2600);
-      // おしゃべりで上がるのは6手に1回まで（約束なしで神託を量産させない）。上がらない回も、喜んだことと理由は見せる
-      if (o[1] && !talkWait()) { A.talkAt = A.hands; setFavor(A.favor + 1, '気に入り'); tryBig(); }
-      else if (o[1]) favorNote(`気に入り <small>おしゃべりで上がるのは${TALK_GAP}手に1回・あと${talkWait()}手</small>`, 'up');
+      if (o[1]) talkKuji();
       keep(); return;
     }
     const o = q.opts[i], M = MOODS[q.mood];
