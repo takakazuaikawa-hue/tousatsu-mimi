@@ -12,7 +12,7 @@ const url = 'file:///' + path.join(ROOT, 'index.html').replace(/\\/g, '/');
 const log = { failed: [], online: [], errors: [], console: [] };
 const UD = fs.mkdtempSync(path.join(process.env.QA_TMP || path.join(REPO, 'qa', 'out'), 'electron-prof-'));
 const port = 9900 + Math.floor(Math.random() * 90);
-const proc = spawn(path.join(ROOT, 'MimiTexasHoldem.exe'), ['--remote-debugging-port=' + port, '--user-data-dir=' + UD, '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'], { stdio: 'ignore' });
+const proc = spawn(path.join(ROOT, 'MimiTexasHoldem.exe'), ['--remote-debugging-port=' + port, '--user-data-dir=' + UD, '--mute-audio', '--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'], { stdio: 'ignore' });
 let target = null;
 for (let i = 0; i < 150 && !target; i++) { try { const l = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json(); target = l.find(t => t.type === 'page' && t.url.startsWith('app://game/')); } catch {} if (!target) await sleep(200); }
 if (!target) { proc.kill(); throw new Error('アプリの窓が見つからない'); }
@@ -22,7 +22,13 @@ const conn = new Conn(ws);
 const { sessionId } = await conn.send('Target.attachToTarget', { targetId: target.id, flatten: true });
 const page = new Page(conn, sessionId); await page.send('Page.enable');
 // 子のプロセス（描画・GPU）まで止める。proc.kill() だけだと子が残り、次の検査が固まっていた（2026-11-07）
-const browser = { close: async () => { try { (await import('node:child_process')).execSync('taskkill /pid ' + proc.pid + ' /T /F', { stdio: 'ignore' }); } catch { try { proc.kill(); } catch {} } await sleep(1500); for (let i = 0; i < 5; i++) { try { fs.rmSync(UD, { recursive: true, force: true }); } catch {} if (!fs.existsSync(UD)) break; await sleep(800); } } };
+const browser = { close: async () => { try { (await import('node:child_process')).execSync('taskkill /pid ' + proc.pid + ' /T /F', { stdio: 'ignore' }); } catch { try { proc.kill(); } catch {} }
+    // 12/08 起動し直した本体が残って鳴り続けた（ユーザー「うるさいよ」）。この検査の作業場所（UD）で起動した物だけを止める
+    try {
+      const ps = `Get-CimInstance Win32_Process -Filter "Name='MimiTexasHoldem.exe'" | Where-Object { $_.CommandLine -like '*${path.basename(UD)}*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }`;
+      (await import('node:child_process')).execFileSync('powershell', ['-NoProfile', '-Command', ps], { stdio: 'ignore' });
+    } catch {}
+    await sleep(1500); for (let i = 0; i < 5; i++) { try { fs.rmSync(UD, { recursive: true, force: true }); } catch {} if (!fs.existsSync(UD)) break; await sleep(800); } } };
 await page.send('Network.enable');
 await page.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
 await page.send('Runtime.enable');

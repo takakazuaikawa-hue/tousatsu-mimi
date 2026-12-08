@@ -480,11 +480,18 @@
     if (d < 0) { ui.favor.classList.remove('is-down'); void ui.favor.offsetWidth; ui.favor.classList.add('is-down'); }
     if (why && d) {
       const left = 3 - A.favor;
-      ui.fnote.innerHTML = `${esc(why)} <b>${d > 0 ? '＋' : '−'}${Math.abs(d)}</b>${d > 0 && left > 0 ? `<small>あと${left}で神託</small>` : d > 0 && cooling() ? '<small>内緒明け待ち</small>' : ''}`;
-      ui.fnote.dataset.s = d > 0 ? 'up' : 'dn'; ui.fnote.hidden = false;
-      clearTimeout(favorT); favorT = setTimeout(() => { if (live()) ui.fnote.hidden = true; }, 3200);
+      favorNote(`${esc(why)} <b>${d > 0 ? '＋' : '−'}${Math.abs(d)}</b>${d > 0 && left > 0 ? `<small>あと${left}で神託</small>` : d > 0 && cooling() ? '<small>内緒明け待ち</small>' : ''}`, d > 0 ? 'up' : 'dn');
     }
+    // 喜ばせたのに印が動かない時は、理由を出す（12/08 ユーザー「気に入る返答をしたのに変わらないから、それがきになる」）
+    else if (why && n > was && d === 0) favorNote(`${esc(why)} <small>ご機嫌は満タン・内緒明けに神託</small>`, 'up');
   }
+  function favorNote(html, s) {
+    ui.fnote.innerHTML = html; ui.fnote.dataset.s = s; ui.fnote.hidden = false;
+    clearTimeout(favorT); favorT = setTimeout(() => { if (live()) ui.fnote.hidden = true; }, 3200);
+  }
+  // おしゃべりで上がるのは6手に1回まで（約束なしで神託を量産させない）。あと何手で上がるか
+  const TALK_GAP = 6;
+  const talkWait = () => { const A = S.A; return A.talkAt == null ? 0 : Math.max(0, TALK_GAP - (A.hands - A.talkAt)); };
   // 神託：女神だけが知っている次の結果。big＝勝つ側にかかわること／small＝小さな手がかり。いつも本当のことだけ言う
   function giveOracle(big) {
     const h = BC.peekHand(S.shoe);
@@ -613,7 +620,7 @@
     hush();
     ui.ask.hidden = false; host.dataset.ask = '1';
     let chip, hint, text, opts;
-    if (q.talk) { chip = '<span class="bc-mood is-talk">おしゃべり</span>'; hint = '喜ぶ返事でご機嫌アップ'; text = q.talk.q; opts = q.talk.o.map(o => o[0]); }
+    if (q.talk) { const w = talkWait(); chip = '<span class="bc-mood is-talk">おしゃべり</span>'; hint = w ? `ご機嫌は上がらない回・あと${w}手` : '喜ぶ返事でご機嫌アップ'; text = q.talk.q; opts = q.talk.o.map(o => o[0]); }
     else {
       const M = MOODS[q.mood];
       chip = q.wish ? '<span class="bc-mood is-wish">お願い</span>' : `<span class="bc-mood is-${q.mood}">気分：${M.tag}</span>`;
@@ -632,8 +639,9 @@
     if (q.talk) {
       const o = q.talk.o[i];
       say('goddess', o[2], 2800); if (o[1]) godFace('doya', 2600);
-      // おしゃべりで上がるのは6手に1回まで（約束なしで神託を量産させない）
-      if (o[1] && A.hands - (A.talkAt == null ? -99 : A.talkAt) >= 6) { A.talkAt = A.hands; setFavor(A.favor + 1, '気に入り'); tryBig(); }
+      // おしゃべりで上がるのは6手に1回まで（約束なしで神託を量産させない）。上がらない回も、喜んだことと理由は見せる
+      if (o[1] && !talkWait()) { A.talkAt = A.hands; setFavor(A.favor + 1, '気に入り'); tryBig(); }
+      else if (o[1]) favorNote(`気に入り <small>おしゃべりで上がるのは${TALK_GAP}手に1回・あと${talkWait()}手</small>`, 'up');
       keep(); return;
     }
     const o = q.opts[i], M = MOODS[q.mood];
